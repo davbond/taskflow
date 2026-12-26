@@ -1,1 +1,132 @@
-console.log("TaskFlow v0.1.0 - Task Manager");
+import { createInterface } from "node:readline";
+import type { Task, TaskStatus } from "./models/task.js";
+import {
+  createTask,
+  deleteTask,
+  listTasks,
+  updateTaskStatus,
+} from "./services/taskService.js";
+
+const MENU = `
+=== TaskFlow v0.1.0 ===
+1. Create task
+2. List tasks
+3. Update status
+4. Remove task
+5. Exit
+`;
+
+const STATUSES: TaskStatus[] = ["pending", "in-progress", "done"];
+
+const rl = createInterface({ input: process.stdin, output: process.stdout });
+const lines = rl[Symbol.asyncIterator]();
+let inputClosed = false;
+rl.once("close", () => {
+  inputClosed = true;
+});
+
+/** Returns the trimmed answer, or undefined when input ends (Ctrl+C / Ctrl+D). */
+async function ask(question: string): Promise<string | undefined> {
+  if (!inputClosed) {
+    rl.setPrompt(question);
+    rl.prompt();
+  }
+  const { value, done } = await lines.next();
+  return done ? undefined : value.trim();
+}
+
+function formatTask(task: Task): string {
+  return `[${task.status}] ${task.title} (${task.id.slice(0, 8)})`;
+}
+
+function printTasks(): void {
+  const tasks = listTasks();
+  if (tasks.length === 0) {
+    console.log("No tasks yet.");
+    return;
+  }
+  for (const task of tasks) console.log(formatTask(task));
+}
+
+/** Shows the tasks and asks for one by its short (or full) ID. */
+async function selectTask(): Promise<Task | undefined> {
+  printTasks();
+  if (listTasks().length === 0) return undefined;
+
+  const id = (await ask("Task ID: "))?.toLowerCase();
+  if (id === undefined) return undefined;
+
+  const matches = id ? listTasks().filter((task) => task.id.startsWith(id)) : [];
+  if (matches.length === 1) return matches[0];
+  console.log(
+    matches.length === 0
+      ? "Task not found."
+      : "Several tasks match that ID. Type more characters.",
+  );
+  return undefined;
+}
+
+async function handleCreate(): Promise<void> {
+  const title = await ask("Title: ");
+  if (title === undefined) return;
+  if (!title) {
+    console.log("Title cannot be empty.");
+    return;
+  }
+  const description = await ask("Description (optional): ");
+  if (description === undefined) return;
+  console.log(`Created: ${formatTask(createTask(title, description || undefined))}`);
+}
+
+async function handleUpdateStatus(): Promise<void> {
+  const task = await selectTask();
+  if (!task) return;
+
+  const options = STATUSES.map((status, i) => `${i + 1}. ${status}`).join("  ");
+  const answer = await ask(`New status (${options}): `);
+  if (answer === undefined) return;
+
+  const status = STATUSES.find((s, i) => answer === s || answer === String(i + 1));
+  if (!status) {
+    console.log("Invalid status.");
+    return;
+  }
+  const updated = updateTaskStatus(task.id, status);
+  console.log(updated ? `Updated: ${formatTask(updated)}` : "Task not found.");
+}
+
+async function handleRemove(): Promise<void> {
+  const task = await selectTask();
+  if (!task) return;
+  console.log(deleteTask(task.id) ? `Removed: ${task.title}` : "Task not found.");
+}
+
+async function main(): Promise<void> {
+  while (true) {
+    console.log(MENU);
+    const choice = await ask("Choose an option: ");
+    switch (choice) {
+      case "1":
+        await handleCreate();
+        break;
+      case "2":
+        printTasks();
+        break;
+      case "3":
+        await handleUpdateStatus();
+        break;
+      case "4":
+        await handleRemove();
+        break;
+      case "5":
+      case undefined:
+        console.log("Goodbye!");
+        rl.close();
+        return;
+      default:
+        console.log("Invalid option. Choose 1-5.");
+    }
+  }
+}
+
+await main();

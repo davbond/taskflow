@@ -7,9 +7,10 @@ import {
   listTasksByStatus,
   updateTaskStatus,
 } from "./services/taskService.js";
+import { formatError, formatTask, formatTitle } from "./utils/display.js";
 
 const MENU = `
-=== TaskFlow v0.1.0 ===
+${formatTitle("=== TaskFlow v0.1.0 ===")}
 1. Create task
 2. List tasks
 3. Update status
@@ -37,10 +38,6 @@ async function ask(question: string): Promise<string | undefined> {
   return done ? undefined : value.trim();
 }
 
-function formatTask(task: Task): string {
-  return `[${task.status}] ${task.title} (${task.id.slice(0, 8)})`;
-}
-
 function printTasks(tasks: Task[] = listTasks(), emptyMessage = "No tasks yet."): void {
   if (tasks.length === 0) {
     console.log(emptyMessage);
@@ -60,9 +57,11 @@ async function selectTask(): Promise<Task | undefined> {
   const matches = id ? listTasks().filter((task) => task.id.startsWith(id)) : [];
   if (matches.length === 1) return matches[0];
   console.log(
-    matches.length === 0
-      ? "Task not found."
-      : "Several tasks match that ID. Type more characters.",
+    formatError(
+      matches.length === 0
+        ? "Task not found."
+        : "Several tasks match that ID. Type more characters.",
+    ),
   );
   return undefined;
 }
@@ -71,7 +70,7 @@ async function handleCreate(): Promise<void> {
   const title = await ask("Title: ");
   if (title === undefined) return;
   if (!title) {
-    console.log("Title cannot be empty.");
+    console.log(formatError("Title cannot be empty."));
     return;
   }
   const description = await ask("Description (optional): ");
@@ -89,11 +88,11 @@ async function handleUpdateStatus(): Promise<void> {
 
   const status = STATUSES.find((s, i) => answer === s || answer === String(i + 1));
   if (!status) {
-    console.log("Invalid status.");
+    console.log(formatError("Invalid status."));
     return;
   }
   const updated = updateTaskStatus(task.id, status);
-  console.log(updated ? `Updated: ${formatTask(updated)}` : "Task not found.");
+  console.log(updated ? `Updated: ${formatTask(updated)}` : formatError("Task not found."));
 }
 
 async function handleFilter(): Promise<void> {
@@ -104,7 +103,7 @@ async function handleFilter(): Promise<void> {
 
   const filter = filters.find((f, i) => answer === f || answer === String(i + 1));
   if (!filter) {
-    console.log("Invalid filter.");
+    console.log(formatError("Invalid filter."));
     return;
   }
   if (filter === "all") printTasks();
@@ -114,7 +113,7 @@ async function handleFilter(): Promise<void> {
 async function handleRemove(): Promise<void> {
   const task = await selectTask();
   if (!task) return;
-  console.log(deleteTask(task.id) ? `Removed: ${task.title}` : "Task not found.");
+  console.log(deleteTask(task.id) ? `Removed: ${task.title}` : formatError("Task not found."));
 }
 
 async function main(): Promise<void> {
@@ -143,7 +142,7 @@ async function main(): Promise<void> {
         rl.close();
         return;
       default:
-        console.log("Invalid option. Choose 1-6.");
+        console.log(formatError("Invalid option. Choose 1-6."));
     }
   }
 }

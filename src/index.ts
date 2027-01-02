@@ -4,6 +4,7 @@ import {
   createTask,
   deleteTask,
   listTasks,
+  listTasksByStatus,
   updateTaskStatus,
 } from "./services/taskService.js";
 
@@ -13,7 +14,8 @@ const MENU = `
 2. List tasks
 3. Update status
 4. Remove task
-5. Exit
+5. Filter tasks by status
+6. Exit
 `;
 
 const STATUSES: TaskStatus[] = ["pending", "in-progress", "done"];
@@ -39,10 +41,9 @@ function formatTask(task: Task): string {
   return `[${task.status}] ${task.title} (${task.id.slice(0, 8)})`;
 }
 
-function printTasks(): void {
-  const tasks = listTasks();
+function printTasks(tasks: Task[] = listTasks(), emptyMessage = "No tasks yet."): void {
   if (tasks.length === 0) {
-    console.log("No tasks yet.");
+    console.log(emptyMessage);
     return;
   }
   for (const task of tasks) console.log(formatTask(task));
@@ -95,6 +96,21 @@ async function handleUpdateStatus(): Promise<void> {
   console.log(updated ? `Updated: ${formatTask(updated)}` : "Task not found.");
 }
 
+async function handleFilter(): Promise<void> {
+  const filters = ["all", ...STATUSES] as const;
+  const options = filters.map((filter, i) => `${i + 1}. ${filter}`).join("  ");
+  const answer = await ask(`Show (${options}): `);
+  if (answer === undefined) return;
+
+  const filter = filters.find((f, i) => answer === f || answer === String(i + 1));
+  if (!filter) {
+    console.log("Invalid filter.");
+    return;
+  }
+  if (filter === "all") printTasks();
+  else printTasks(listTasksByStatus(filter), `No ${filter} tasks.`);
+}
+
 async function handleRemove(): Promise<void> {
   const task = await selectTask();
   if (!task) return;
@@ -119,12 +135,15 @@ async function main(): Promise<void> {
         await handleRemove();
         break;
       case "5":
+        await handleFilter();
+        break;
+      case "6":
       case undefined:
         console.log("Goodbye!");
         rl.close();
         return;
       default:
-        console.log("Invalid option. Choose 1-5.");
+        console.log("Invalid option. Choose 1-6.");
     }
   }
 }

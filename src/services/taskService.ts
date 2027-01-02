@@ -19,6 +19,16 @@ export function listTasks(): Task[] {
   return [...tasks];
 }
 
+export function listTasksByStatus(status: TaskStatus): Task[] {
+  return tasks.filter((task) => task.status === status);
+}
+
+export function countTasksByStatus(): Record<TaskStatus, number> {
+  const counts: Record<TaskStatus, number> = { pending: 0, "in-progress": 0, done: 0 };
+  for (const task of tasks) counts[task.status]++;
+  return counts;
+}
+
 export function findTaskById(id: string): Task | undefined {
   return tasks.find((task) => task.id === id);
 }
